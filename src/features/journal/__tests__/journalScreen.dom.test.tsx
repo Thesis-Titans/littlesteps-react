@@ -300,4 +300,38 @@ describe("JournalScreen", () => {
     expect(textarea.value).toBe("Draft note to preserve");
     expect(createSpy).toHaveBeenCalledTimes(2);
   });
+
+  it("surfaces 400 validation issues and 401 session expiration when editing inline", async () => {
+    vi.spyOn(journalApi, "listJournalEntries").mockResolvedValueOnce(mockNotes);
+    const updateSpy = vi
+      .spyOn(journalApi, "updateJournalEntry")
+      .mockRejectedValueOnce(
+        new ApiError(400, "INVALID_INPUT", "Invalid request", [
+          { field: "entryDate", issue: "Observation date cannot be in the future" },
+        ])
+      )
+      .mockRejectedValueOnce(new UnauthorizedError());
+
+    renderJournal();
+    await waitFor(() => {
+      expect(screen.getByText("Stacked four blocks today with giant smiles.")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Edit note from/i })[0]);
+    const editBox = screen.getByLabelText("Edit note") as HTMLTextAreaElement;
+    fireEvent.change(editBox, { target: { value: "Edited draft kept on failure" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("Observation date cannot be in the future")
+    ).toBeTruthy();
+    expect(editBox.value).toBe("Edited draft kept on failure");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(
+      await screen.findByText("Your session has ended. Please sign in again.")
+    ).toBeTruthy();
+    expect(editBox.value).toBe("Edited draft kept on failure");
+    expect(updateSpy).toHaveBeenCalledTimes(2);
+  });
 });
