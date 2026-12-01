@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -90,5 +90,19 @@ describe("child form through the real screens", () => {
     expect(alert.textContent).toContain(MSG.limit);
     expect(ctx.refresh).toHaveBeenCalledOnce();
     await waitFor(() => expect(document.activeElement).toBe(alert));
+  });
+
+  it("ignores duplicate submits while saving a child profile", async () => {
+    let resolveSave!: () => void;
+    const addChild = vi.fn(() => new Promise<never>(() => { resolveSave = () => {}; }));
+    const { user } = setup("/children?add=1", [maya], { addChild });
+    await user.type(screen.getByLabelText("Nickname"), "Noah");
+    await user.selectOptions(screen.getByLabelText("How would you like to share their age?"), "band");
+    await user.selectOptions(screen.getByLabelText("Age range"), bandOptions[0].value);
+    const form = screen.getByRole("button", { name: "Add child" }).closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(addChild).toHaveBeenCalledTimes(1);
+    resolveSave();
   });
 });

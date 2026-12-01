@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SOURCE_ATTRIBUTION } from "../../../config/externalLinks";
-import { UnauthorizedError } from "../../../services/api";
+import { ApiError, UnauthorizedError } from "../../../services/api";
 import { installDialogPolyfill } from "../../../test/dialogPolyfill";
 import * as aiApi from "../../ai/api";
 import * as api from "../api";
@@ -270,5 +270,50 @@ describe("CatalogBrowser DOM tests", () => {
       }),
       expect.anything()
     );
+  });
+
+  it("validates missing material length <= 60 and distinguishes 429, offline, and 401 errors", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "fetchCatalogActivities").mockResolvedValue({
+      total: 1,
+      items: [FALLBACK_CATALOG_ACTIVITIES[4]],
+    });
+    const adaptSpy = vi
+      .spyOn(aiApi, "adaptActivity")
+      .mockRejectedValueOnce(new ApiError(429, "RATE_LIMITED", "Too many requests"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new UnauthorizedError());
+
+    render(<CatalogBrowser childAgeMonths={18} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Stack the cups")).toBeTruthy();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Adapt Stack the cups" }));
+    await user.click(screen.getByLabelText("Missing a material"));
+
+    const input = screen.getByLabelText("What material are you missing?");
+    await user.type(input, "a".repeat(61));
+    await user.click(screen.getByRole("button", { name: "Adjust activity" }));
+    expect(screen.getByText("Use 60 characters or fewer for the missing material.")).toBeTruthy();
+    expect(adaptSpy).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, "cups");
+    await user.click(screen.getByRole("button", { name: "Adjust activity" }));
+    expect(
+      await screen.findByText("Let's take a short break. Please wait a minute, then try again.")
+    ).toBeTruthy();
+
+    const onLineSpy = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await user.click(screen.getByRole("button", { name: "Adjust activity" }));
+    expect(await screen.findByText("You're offline. Reconnect to adapt this activity.")).toBeTruthy();
+    onLineSpy.mockRestore();
+
+    await user.click(screen.getByRole("button", { name: "Adjust activity" }));
+    expect(
+      await screen.findByText("Your session has ended. Please sign in again to adjust this activity.")
+    ).toBeTruthy();
   });
 });

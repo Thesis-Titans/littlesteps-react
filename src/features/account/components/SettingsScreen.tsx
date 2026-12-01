@@ -39,6 +39,7 @@ export function SettingsScreen() {
   );
 
   const handleExport = async () => {
+    if (exporting) return;
     setExporting(true);
     setDataError(null);
     setNotice(undefined);
@@ -60,6 +61,7 @@ export function SettingsScreen() {
   };
 
   const handleDeleteAccount = async () => {
+    if (deleting) return;
     setDeleting(true);
     setDataError(null);
     try {
@@ -147,7 +149,9 @@ export function SettingsScreen() {
         confirmLabel={deleting ? "Deleting…" : "Delete my account"}
         destructive
         onConfirm={() => void handleDeleteAccount()}
-        onCancel={() => setConfirmDeleteOpen(false)}
+        onCancel={() => {
+          if (!deleting) setConfirmDeleteOpen(false);
+        }}
       >
         <p>
           This permanently removes your account, child profiles, plans, milestone observations, saved books, and private journal notes. This cannot be undone.

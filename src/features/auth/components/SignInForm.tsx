@@ -51,6 +51,7 @@ export function SignInForm({ notice }: { notice?: string }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -69,6 +70,7 @@ export function SignInForm({ notice }: { notice?: string }) {
 
   async function handlePasswordReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (resetBusy) return;
     const target = resetEmail.trim();
     if (!target || !target.includes("@")) {
       setResetFeedback({ kind: "error", text: "Enter the email address for your account." });
@@ -165,7 +167,9 @@ export function SignInForm({ notice }: { notice?: string }) {
         <ModalDialog
           open
           labelledBy={resetTitleId}
-          onClose={() => setResetOpen(false)}
+          onClose={() => {
+            if (!resetBusy) setResetOpen(false);
+          }}
         >
           <form onSubmit={(e) => void handlePasswordReset(e)} noValidate className="auth-reset-form">
             <h2 id={resetTitleId} className="ls-dialog-title">
@@ -193,7 +197,7 @@ export function SignInForm({ notice }: { notice?: string }) {
               </InlineAlert>
             )}
             <div className="ls-dialog-actions">
-              <Button variant="secondary" onClick={() => setResetOpen(false)}>
+              <Button variant="secondary" disabled={resetBusy} onClick={() => setResetOpen(false)}>
                 Close
               </Button>
               <Button type="submit" busy={resetBusy}>

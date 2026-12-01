@@ -84,4 +84,29 @@ describe("SettingsScreen DOM", () => {
       expect(signOut).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("ignores duplicate clicks on Download my data while export is in flight", async () => {
+    let resolveExport!: (data: { exportedAt: string; children: unknown[] }) => void;
+    const exportSpy = vi.spyOn(accountApi, "exportAccountData").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveExport = resolve;
+        })
+    );
+    Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:mock"), writable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), writable: true });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    const { user } = renderSettings();
+    const button = screen.getByRole("button", { name: "Download my data" });
+    await user.click(button);
+    await user.click(button);
+
+    expect(exportSpy).toHaveBeenCalledTimes(1);
+    resolveExport({ exportedAt: "2026-11-28T00:00:00Z", children: [] });
+
+    await waitFor(() => {
+      expect(screen.getByText("Your LittleSteps data export has been downloaded.")).toBeTruthy();
+    });
+  });
 });

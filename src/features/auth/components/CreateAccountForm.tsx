@@ -49,6 +49,7 @@ export function CreateAccountForm() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (submitting) return;
     const found = validateCreateAccount({ email, password, acceptedPrivacy });
     if (Object.keys(found).length) return fail(found);
     setSubmitting(true);

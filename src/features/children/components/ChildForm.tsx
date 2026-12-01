@@ -38,6 +38,7 @@ export function ChildForm({ child, online, onSubmit, onCancel }: ChildFormProps)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const prepared = prepareSubmit(values, child);
     if ("errors" in prepared) return fail(prepared.errors);
     const input = prepared.input;
