@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NON_DIAGNOSTIC_PLAY_DISCLAIMER } from "../../../config/externalLinks";
@@ -311,5 +311,27 @@ describe("IdeaHelper DOM tests", () => {
     expect(screen.getAllByText("Material adaptation").length).toBeGreaterThan(0);
     expect(screen.getByText("Adapted safely for your cardboard box and clean sock.")).toBeTruthy();
     expect(screen.getByText("30-minute Play Block")).toBeTruthy();
+  });
+
+  it("ignores duplicate submits while IdeaHelper request is loading", async () => {
+    let resolveReq!: (value: typeof aiSuccessResponse) => void;
+    const recommendSpy = vi.spyOn(api, "getAiRecommendations").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveReq = resolve;
+        })
+    );
+
+    render(<IdeaHelper ageBand="12-23m" childNickname="Maya" />);
+    const submitButton = screen.getByRole("button", { name: "Find ideas" });
+    const form = submitButton.closest("form")!;
+
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(recommendSpy).toHaveBeenCalledTimes(1);
+    resolveReq(aiSuccessResponse);
+
+    expect(await screen.findByText("Stack the cups")).toBeTruthy();
   });
 });

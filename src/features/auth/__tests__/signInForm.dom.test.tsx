@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FirebaseError } from "firebase/app";
 import { MemoryRouter } from "react-router-dom";
@@ -125,6 +125,35 @@ describe("SignInForm", () => {
 
     await waitFor(() => {
       expect(resetPassword).toHaveBeenCalledWith("caregiver@example.com");
+      expect(screen.getByText(/password reset link has been sent/i)).toBeTruthy();
+    });
+  });
+
+  it("ignores duplicate submits on sign-in and password reset while requests are in flight", async () => {
+    let finishSignIn!: () => void;
+    const signIn = vi.fn(() => new Promise<void>((resolve) => { finishSignIn = resolve; }));
+    let finishReset!: () => void;
+    const resetPassword = vi.fn(() => new Promise<void>((resolve) => { finishReset = resolve; }));
+    const { user } = setup(signIn, undefined, resetPassword);
+
+    await user.type(screen.getByLabelText("Email"), "caregiver@example.com");
+    await user.type(screen.getByLabelText("Password"), "secret123");
+    const signInButton = screen.getByRole("button", { name: "Sign in" });
+    const signInForm = signInButton.closest("form")!;
+    fireEvent.submit(signInForm);
+    fireEvent.submit(signInForm);
+    expect(signIn).toHaveBeenCalledTimes(1);
+    finishSignIn();
+
+    await user.click(screen.getByRole("button", { name: "Forgot password?" }));
+    const resetButton = screen.getByRole("button", { name: "Send reset link" });
+    const resetForm = resetButton.closest("form")!;
+    fireEvent.submit(resetForm);
+    fireEvent.submit(resetForm);
+    expect(resetPassword).toHaveBeenCalledTimes(1);
+    finishReset();
+
+    await waitFor(() => {
       expect(screen.getByText(/password reset link has been sent/i)).toBeTruthy();
     });
   });

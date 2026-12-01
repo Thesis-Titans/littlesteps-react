@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FirebaseError } from "firebase/app";
 import { MemoryRouter } from "react-router-dom";
@@ -95,5 +95,19 @@ describe("CreateAccountForm", () => {
     await user.click(submit());
     await waitFor(() => expect(createAccount).toHaveBeenCalledTimes(1));
     expect(createAccount).toHaveBeenCalledWith("a@b.co", " pass word 1 ");
+  });
+
+  it("ignores duplicate form submission while createAccount is in flight", async () => {
+    let finish!: () => void;
+    const pending = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const { user } = setup(pending);
+    await user.type(email(), "a@b.co");
+    await user.type(password(), "longenough1");
+    await user.click(privacy());
+    const form = submit().closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(pending).toHaveBeenCalledTimes(1);
+    finish();
   });
 });

@@ -47,6 +47,7 @@ function PlanActivityForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     const invalid = validatePlanDate(date);
     setDateError(invalid);
     setProblem(undefined);
@@ -80,7 +81,9 @@ function PlanActivityForm({
       className="plan-dialog"
       returnFocusTo={returnFocusTo}
       fallbackFocusId={fallbackFocusId}
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
     >
       <form onSubmit={(e) => void submit(e)} noValidate>
         <h2 id={titleId} className="plan-dialog-title">
@@ -102,7 +105,7 @@ function PlanActivityForm({
           />
         )}
         <div className="ls-dialog-actions">
-          <Button variant="text" onClick={onClose}>
+          <Button variant="text" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" busy={busy}>

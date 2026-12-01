@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { SegmentedTabs, type SegmentedTabItem } from "../../../components/common";
 import { failureKind } from "../../../services/offline";
 import { fetchStoryActivity } from "../../ai/api";
@@ -79,6 +79,8 @@ export function StorybooksSection({
   const [activeBook, setActiveBook] = useState<BookItem | null>(null);
   const [storyLoading, setStoryLoading] = useState(false);
   const [storyIdea, setStoryIdea] = useState<StoryCompanionIdea | null>(null);
+  const pendingSaveIdsRef = useRef<Set<string>>(new Set());
+  const searchRequestIdRef = useRef(0);
 
   useEffect(() => {
     if (activeSearch) return;
@@ -146,34 +148,39 @@ export function StorybooksSection({
   const isBookSaved = (bookId: string) => savedBooks.some((b) => b.id === bookId);
 
   const handleToggleSave = async (book: BookItem | SavedBook) => {
-    if (!childId) return;
+    if (!childId || pendingSaveIdsRef.current.has(book.id)) return;
+    pendingSaveIdsRef.current.add(book.id);
     setSavedActionError(null);
 
-    if (isBookSaved(book.id)) {
-      const prev = savedBooks;
-      setSavedBooks((curr) => curr.filter((b) => b.id !== book.id));
-      try {
-        await removeBookFromShelf(childId, book.id);
-      } catch {
-        setSavedBooks(prev);
-        setSavedActionError(
-          `Could not remove "${book.title}" from your bookshelf. Please try again.`
-        );
-      }
-      return;
-    }
-
     try {
-      const saved = await saveBookToShelf(childId, {
-        id: book.id,
-        title: book.title,
-        authors: book.authors,
-        coverUrl: book.coverUrl,
-        subjects: book.subjects,
-      });
-      setSavedBooks((curr) => [saved, ...curr.filter((b) => b.id !== saved.id)]);
-    } catch {
-      setSavedActionError(`Could not save "${book.title}" to your bookshelf. Please try again.`);
+      if (isBookSaved(book.id)) {
+        const prev = savedBooks;
+        setSavedBooks((curr) => curr.filter((b) => b.id !== book.id));
+        try {
+          await removeBookFromShelf(childId, book.id);
+        } catch {
+          setSavedBooks(prev);
+          setSavedActionError(
+            `Could not remove "${book.title}" from your bookshelf. Please try again.`
+          );
+        }
+        return;
+      }
+
+      try {
+        const saved = await saveBookToShelf(childId, {
+          id: book.id,
+          title: book.title,
+          authors: book.authors,
+          coverUrl: book.coverUrl,
+          subjects: book.subjects,
+        });
+        setSavedBooks((curr) => [saved, ...curr.filter((b) => b.id !== saved.id)]);
+      } catch {
+        setSavedActionError(`Could not save "${book.title}" to your bookshelf. Please try again.`);
+      }
+    } finally {
+      pendingSaveIdsRef.current.delete(book.id);
     }
   };
 
@@ -182,11 +189,13 @@ export function StorybooksSection({
     const query = searchQuery.trim();
     if (!query) return;
 
+    const requestId = ++searchRequestIdRef.current;
     setStatus("loading");
     setActiveSearch(query);
 
     try {
       const data = await searchBooks(query, 12);
+      if (requestId !== searchRequestIdRef.current) return;
       if (data.books.length === 0) {
         setStatus("empty");
       } else {
@@ -194,6 +203,7 @@ export function StorybooksSection({
         setStatus("ready");
       }
     } catch {
+      if (requestId !== searchRequestIdRef.current) return;
       const fallback = filterFallbackBooks(selectedSubject);
       setBooks(fallback.books);
       setStatus("offline");
@@ -201,6 +211,7 @@ export function StorybooksSection({
   };
 
   const handleClearSearch = () => {
+    searchRequestIdRef.current++;
     setSearchQuery("");
     setActiveSearch(null);
   };
@@ -233,7 +244,7 @@ export function StorybooksSection({
         instructions: `Read through "${book.title}" together at a calm pace. Use hands or everyday household toys to act out character motions and sounds. Ask ${childNickname ?? "your child"} to point to pictures as you name them.`,
         safetyNotice:
           "Always stay close during play and ensure small objects are kept out of reach.",
-        badge: "Suggested by AI",
+        badge: "Our pick",
       });
     } finally {
       setStoryLoading(false);

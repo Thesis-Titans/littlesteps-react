@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, UnauthorizedError } from "../../../services/api";
-import type { Child } from "../../children";
+import type { Child, ChildState } from "../../children";
+import { ChildContext } from "../../children/context";
 import * as api from "../api";
+import { MilestonesScreen } from "../index";
 import { Advisory } from "../components/Advisory";
 import { MilestonesList } from "../components/MilestonesList";
 import { PROMPT_SOURCE } from "../prompts";
@@ -377,5 +379,25 @@ describe("MilestonesList follow-ups", () => {
 
     expect(screen.getByRole("heading", { name: "Notice, don't score" })).toBeTruthy();
     expect(screen.getByText("This saves one moment from one day. It isn't a test.")).toBeTruthy();
+  });
+
+  it("shows empty state in MilestonesScreen when no child profile is selected", () => {
+    const childState: ChildState = {
+      children: [],
+      activeChild: null,
+      status: "ready",
+      error: null,
+      setActiveChild: vi.fn(),
+      refresh: vi.fn(),
+      addChild: vi.fn(),
+      editChild: vi.fn(),
+    };
+    render(
+      <ChildContext.Provider value={childState}>
+        <MilestonesScreen />
+      </ChildContext.Provider>
+    );
+    expect(screen.getByText("No child profile selected")).toBeTruthy();
+    expect(screen.getByText("Choose or add a child to view developmental prompts and notes.")).toBeTruthy();
   });
 });

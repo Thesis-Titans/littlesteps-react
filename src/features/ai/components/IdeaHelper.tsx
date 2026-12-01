@@ -83,6 +83,7 @@ export function IdeaHelper({
 
   const handleSubmit = async (e?: FormEvent, isAnother = false) => {
     if (e) e.preventDefault();
+    if (viewState === "loading") return;
     setViewState("loading");
     setRateLimitMessage(null);
     setFallbackReason(null);

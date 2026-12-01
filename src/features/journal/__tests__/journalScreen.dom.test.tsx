@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, UnauthorizedError } from "../../../services/api";
 import { ChildContext } from "../../children/context";
 import type { Child, ChildState } from "../../children/types";
 import { JournalScreen } from "../JournalScreen";
@@ -265,5 +266,72 @@ describe("JournalScreen", () => {
       expect(screen.getByText("Stacked five blocks today and clapped!")).toBeTruthy();
       expect(screen.getByText("Note updated.")).toBeTruthy();
     });
+  });
+
+  it("surfaces 400 validation issues and 401 session expiration while keeping draft text", async () => {
+    vi.spyOn(journalApi, "listJournalEntries").mockResolvedValueOnce(mockNotes);
+    const createSpy = vi
+      .spyOn(journalApi, "createJournalEntry")
+      .mockRejectedValueOnce(
+        new ApiError(400, "INVALID_INPUT", "Invalid request", [
+          { field: "content", issue: "Notes must not contain control or invisible characters" },
+        ])
+      )
+      .mockRejectedValueOnce(new UnauthorizedError());
+
+    renderJournal();
+    await waitFor(() => {
+      expect(screen.getByText("Stacked four blocks today with giant smiles.")).toBeTruthy();
+    });
+
+    const textarea = screen.getByLabelText("What did you see?") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "Draft note to preserve" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+
+    expect(
+      await screen.findByText("Notes must not contain control or invisible characters")
+    ).toBeTruthy();
+    expect(textarea.value).toBe("Draft note to preserve");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    expect(
+      await screen.findByText("Your session has ended. Please sign in again.")
+    ).toBeTruthy();
+    expect(textarea.value).toBe("Draft note to preserve");
+    expect(createSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("surfaces 400 validation issues and 401 session expiration when editing inline", async () => {
+    vi.spyOn(journalApi, "listJournalEntries").mockResolvedValueOnce(mockNotes);
+    const updateSpy = vi
+      .spyOn(journalApi, "updateJournalEntry")
+      .mockRejectedValueOnce(
+        new ApiError(400, "INVALID_INPUT", "Invalid request", [
+          { field: "entryDate", issue: "Observation date cannot be in the future" },
+        ])
+      )
+      .mockRejectedValueOnce(new UnauthorizedError());
+
+    renderJournal();
+    await waitFor(() => {
+      expect(screen.getByText("Stacked four blocks today with giant smiles.")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Edit note from/i })[0]);
+    const editBox = screen.getByLabelText("Edit note") as HTMLTextAreaElement;
+    fireEvent.change(editBox, { target: { value: "Edited draft kept on failure" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("Observation date cannot be in the future")
+    ).toBeTruthy();
+    expect(editBox.value).toBe("Edited draft kept on failure");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(
+      await screen.findByText("Your session has ended. Please sign in again.")
+    ).toBeTruthy();
+    expect(editBox.value).toBe("Edited draft kept on failure");
+    expect(updateSpy).toHaveBeenCalledTimes(2);
   });
 });

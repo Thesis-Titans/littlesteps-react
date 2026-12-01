@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchCatalogActivities, FALLBACK_CATALOG_ACTIVITIES, type CatalogActivity } from "../../catalog";
 import { PHILIPPINE_RHYMES_CATALOG } from "../../explore/data/philippineRhymes";
 import { failureKind } from "../../../services/offline";
@@ -37,6 +37,7 @@ export function useToday(childId: string, today: string) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [reloads, setReloads] = useState(0);
   const [busyIds, setBusyIds] = useState<string[]>([]);
+  const busyIdsRef = useRef<Set<string>>(new Set());
   /** Counts finished changes, so the screen can move focus once the button that was pressed is gone. */
   const [settled, setSettled] = useState<{ n: number; planId: string }>({ n: 0, planId: "" });
   const [problem, setProblem] = useState<Problem & { retry?: () => void }>();
@@ -93,6 +94,8 @@ export function useToday(childId: string, today: string) {
     );
 
   const change = async (plan: Plan, status: "completed" | "planned") => {
+    if (busyIdsRef.current.has(plan.id)) return;
+    busyIdsRef.current.add(plan.id);
     const what = status === "completed" ? "marked complete" : "changed back to planned";
     setBusyIds((ids) => [...ids, plan.id]);
     setProblem(undefined);
@@ -109,6 +112,7 @@ export function useToday(childId: string, today: string) {
       }
       setProblem({ ...found, retry: found.kind === "gone" || found.kind === "unauthorized" ? undefined : () => void change(plan, status) });
     } finally {
+      busyIdsRef.current.delete(plan.id);
       setBusyIds((ids) => ids.filter((id) => id !== plan.id));
       setSettled((s) => ({ n: s.n + 1, planId: plan.id }));
     }

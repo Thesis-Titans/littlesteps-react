@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Badge, Button, FilterChips, Icon, InlineAlert, TextField } from "../../../components/common";
 import { NON_DIAGNOSTIC_PLAY_DISCLAIMER } from "../../../config/externalLinks";
+import { ApiError } from "../../../services/api";
+import { failureKind } from "../../../services/offline";
 import { adaptActivity } from "../../ai/api";
 import type { ActivityAdjustment, AdaptActivityResponse } from "../../ai/types";
 import { normalizeMaterials } from "../materials";
@@ -36,18 +38,33 @@ export function ActivityAdaptSection({
   const [adaptedResponse, setAdaptedResponse] = useState<AdaptActivityResponse | null>(null);
 
   const handleAdapt = async () => {
+    if (isAdaptLoading) return;
+    const trimmedMissing = missingMaterial.trim();
+    if (adjustment === "missing_material" && trimmedMissing.length > 60) {
+      setAdaptError("Use 60 characters or fewer for the missing material.");
+      return;
+    }
     setIsAdaptLoading(true);
     setAdaptError(null);
     try {
       const res = await adaptActivity({
         activityId: activity.id,
         adjustment,
-        missingMaterial: adjustment === "missing_material" ? missingMaterial.trim() : undefined,
+        missingMaterial: adjustment === "missing_material" ? trimmedMissing : undefined,
         ageBand: activity.ageBand,
       });
       setAdaptedResponse(res);
-    } catch {
-      setAdaptError("Could not adapt this activity right now. Please try again.");
+    } catch (err) {
+      const kind = failureKind(err, navigator.onLine);
+      if (kind === "unauthorized") {
+        setAdaptError("Your session has ended. Please sign in again to adjust this activity.");
+      } else if (kind === "offline") {
+        setAdaptError("You're offline. Reconnect to adapt this activity.");
+      } else if (err instanceof ApiError && err.status === 429) {
+        setAdaptError("Let's take a short break. Please wait a minute, then try again.");
+      } else {
+        setAdaptError("Could not adapt this activity right now. Please try again.");
+      }
     } finally {
       setIsAdaptLoading(false);
     }
@@ -107,7 +124,10 @@ export function ActivityAdaptSection({
                 label="What material are you missing?"
                 placeholder="e.g. cups, wooden spoons, towel"
                 value={missingMaterial}
-                onChange={(e) => setMissingMaterial(e.target.value)}
+                onChange={(e) => {
+                  setMissingMaterial(e.target.value);
+                  if (adaptError) setAdaptError(null);
+                }}
               />
             </div>
           )}
