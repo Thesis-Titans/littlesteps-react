@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Badge, Button, InlineAlert } from "../../../components/common";
+import { ApiError, UnauthorizedError } from "../../../services/api";
 import { formatDate, localDate } from "../../today/logic";
 import type { JournalEntry } from "../types";
 
@@ -33,6 +34,7 @@ export function JournalEntryCard({ entry, onUpdate, onDelete }: JournalEntryCard
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const trimmed = draftContent.trim();
     if (!trimmed) return;
     if (trimmed.length > MAX_CHAR_COUNT) {
@@ -45,13 +47,19 @@ export function JournalEntryCard({ entry, onUpdate, onDelete }: JournalEntryCard
     try {
       await onUpdate(entry.id, { content: trimmed, entryDate: draftDate || entry.entryDate });
       setEditing(false);
-    } catch {
-      const offline = typeof navigator !== "undefined" && !navigator.onLine;
-      setSaveError(
-        offline
-          ? "You're offline. Your edits weren't saved."
-          : "Could not update this note right now. Please try again."
-      );
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
+        setSaveError("Your session has ended. Please sign in again.");
+      } else if (error instanceof ApiError && error.status === 400) {
+        setSaveError(error.details[0]?.issue ?? error.message);
+      } else {
+        const offline = typeof navigator !== "undefined" && !navigator.onLine;
+        setSaveError(
+          offline
+            ? "You're offline. Your edits weren't saved."
+            : "Could not update this note right now. Please try again."
+        );
+      }
     } finally {
       setSaving(false);
     }

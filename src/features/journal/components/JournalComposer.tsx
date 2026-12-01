@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Badge, Button, InlineAlert } from "../../../components/common";
+import { ApiError, UnauthorizedError } from "../../../services/api";
 import { localDate } from "../../today/logic";
 
 const MAX_CHAR_COUNT = 2000;
@@ -25,6 +26,7 @@ export function JournalComposer({ childNickname, onSave }: JournalComposerProps)
   const isNearLimit = charCount >= NEAR_LIMIT_COUNT && !isOverLimit;
 
   async function saveEntry() {
+    if (isSubmitting) return;
     const trimmed = content.trim();
     if (!trimmed) return;
 
@@ -44,14 +46,22 @@ export function JournalComposer({ childNickname, onSave }: JournalComposerProps)
         entryDate: entryDate || localDate(),
       });
       setContent("");
-    } catch {
-      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-      setSubmitOffline(isOffline);
-      setSubmitError(
-        isOffline
-          ? "You're offline. Your note wasn't saved."
-          : "Could not save your note right now. Please try again."
-      );
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
+        setSubmitOffline(false);
+        setSubmitError("Your session has ended. Please sign in again.");
+      } else if (error instanceof ApiError && error.status === 400) {
+        setSubmitOffline(false);
+        setSubmitError(error.details[0]?.issue ?? error.message);
+      } else {
+        const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+        setSubmitOffline(isOffline);
+        setSubmitError(
+          isOffline
+            ? "You're offline. Your note wasn't saved."
+            : "Could not save your note right now. Please try again."
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }
