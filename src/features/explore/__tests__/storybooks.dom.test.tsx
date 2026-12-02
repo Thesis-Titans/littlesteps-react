@@ -484,5 +484,59 @@ describe("StorybooksSection", () => {
         })
       );
     });
+
+    it("disables Add to today's plan for rhymes and story companions already planned today", async () => {
+      vi.spyOn(catalogApi, "fetchBooks").mockResolvedValue({
+        subject: "picture_books",
+        books: mockBooks,
+        source: "Open Library",
+        count: 2,
+      });
+      vi.spyOn(aiApi, "fetchStoryActivity").mockResolvedValueOnce({
+        bookTitle: "The Very Hungry Caterpillar",
+        suggestion: {
+          title: "Whisper Goodnight to Toys",
+          domain: "language",
+          instructions: "Walk around the room saying gentle goodnights.",
+          safetyNotice: "Supervise toddler closely.",
+        },
+        provenance: {
+          tier: 1,
+          source: "Gemini",
+          badge: "Suggested by AI",
+          disclaimer: "Observational play suggestion only.",
+        },
+      });
+
+      const onPlanSpy = vi.fn();
+      const plannedTodayIds = new Set(["rhyme-bahay-kubo", "story-ol1"]);
+
+      render(
+        <StorybooksSection
+          childId="child-1"
+          childNickname="Maya"
+          plannedTodayIds={plannedTodayIds}
+          onPlan={onPlanSpy}
+        />
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("The Very Hungry Caterpillar")).toBeTruthy();
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Get a play idea for The Very Hungry Caterpillar" }));
+      const dialogBtn = screen.getByRole("button", { name: "Added to today's plan" }) as HTMLButtonElement;
+      expect(dialogBtn.disabled).toBe(true);
+      fireEvent.click(dialogBtn);
+      expect(onPlanSpy).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+      fireEvent.click(screen.getByRole("tab", { name: "Read & Sing Together (Filipino Rhymes)" }));
+      const addedRhymeBtn = screen.getByRole("button", { name: "Added to today's plan" }) as HTMLButtonElement;
+      expect(addedRhymeBtn.disabled).toBe(true);
+      fireEvent.click(addedRhymeBtn);
+      expect(onPlanSpy).not.toHaveBeenCalled();
+    });
   });
 });

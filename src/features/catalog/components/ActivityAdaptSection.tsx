@@ -76,9 +76,19 @@ export function ActivityAdaptSection({
     const duration =
       adapted.durationMinutes ?? (adjustment === "shorter" ? 5 : activity.durationMinutes);
     const title = adapted.adaptedTitle || adapted.title || activity.title;
+    const adjustmentSlug = adjustment
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const rawId = adjustmentSlug
+      ? `custom-adapt-${activity.id}-${adjustmentSlug}`
+      : `custom-adapt-${activity.id}`;
+    const adaptedId =
+      rawId.length <= 64 ? rawId : rawId.slice(0, 64).replace(/-+$/, "");
 
     onPlan({
       ...activity,
+      id: adaptedId,
       title,
       durationMinutes: duration,
       durationEstimate: `${duration} min`,

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChildContext } from "../../children/context";
 import type { Child, ChildState } from "../../children/types";
 import * as todayApi from "../../today/api";
+import { localDate } from "../../today/logic";
 import { ExploreScreen } from "../index";
 
 vi.mock("../../../services/firebase", () => ({ auth: {} }));
@@ -116,5 +117,57 @@ describe("Explore: add an activity to the plan", () => {
     open.remove(); // e.g. the list reloaded
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Explore", level: 1 })));
+  });
+
+  it("hydrates today's planned activity IDs and marks newly planned items on rhymes and detail modal", async () => {
+    const today = localDate();
+    vi.mocked(todayApi.listPlans).mockResolvedValue([
+      {
+        id: "plan-existing",
+        childId: "c1",
+        activityId: "rhyme-bahay-kubo",
+        scheduledDate: today,
+        status: "planned",
+        createdAt: "2026-12-02T00:00:00Z",
+        updatedAt: "2026-12-02T00:00:00Z",
+      },
+    ]);
+    vi.mocked(todayApi.createPlan).mockResolvedValue({
+      id: "plan-new",
+      childId: "c1",
+      activityId: "act-stack-cups",
+      scheduledDate: today,
+      status: "planned",
+      createdAt: "2026-12-02T00:00:00Z",
+      updatedAt: "2026-12-02T00:00:00Z",
+    });
+
+    const user = userEvent.setup();
+    renderExplore();
+
+    await waitFor(() => {
+      expect(todayApi.listPlans).toHaveBeenCalledWith("c1", { date: today });
+    });
+
+    await user.click(screen.getByRole("tab", { name: "Read & Sing Together" }));
+    const addedRhymeBtn = screen.getByRole("button", { name: "Added to today's plan" }) as HTMLButtonElement;
+    expect(addedRhymeBtn.disabled).toBe(true);
+
+    await user.click(screen.getByRole("tab", { name: "Activities" }));
+    const open = await screen.findByRole("button", { name: "View activity for Stack the cups" });
+    await user.click(open);
+    await user.click(await screen.findByRole("button", { name: "Add to plan" }));
+    await screen.findByRole("heading", { name: "Add to Maya's plan" });
+    await user.click(screen.getByRole("button", { name: "Add to plan" }));
+
+    await waitFor(() => {
+      expect(todayApi.createPlan).toHaveBeenCalledWith("c1", {
+        activityId: "act-stack-cups",
+        scheduledDate: today,
+      });
+    });
+
+    await user.click(await screen.findByRole("button", { name: "View activity for Stack the cups" }));
+    expect(await screen.findByText("Added to today's plan")).toBeTruthy();
   });
 });

@@ -334,4 +334,26 @@ describe("IdeaHelper DOM tests", () => {
 
     expect(await screen.findByText("Stack the cups")).toBeTruthy();
   });
+
+  it("shows disabled Added to today's plan when a suggestion is already in today's plan", async () => {
+    vi.spyOn(api, "getAiRecommendations").mockResolvedValueOnce(aiSuccessResponse);
+    const onPlanActivity = vi.fn();
+
+    render(
+      <IdeaHelper
+        ageBand="12-23m"
+        childNickname="Maya"
+        plannedTodayIds={new Set(["act-stack-cups"])}
+        onPlanActivity={onPlanActivity}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Find ideas" }));
+    expect(await screen.findByText("Stack the cups")).toBeTruthy();
+
+    const addedBtn = screen.getByRole("button", { name: "Added to today's plan" }) as HTMLButtonElement;
+    expect(addedBtn.disabled).toBe(true);
+    fireEvent.click(addedBtn);
+    expect(onPlanActivity).not.toHaveBeenCalled();
+  });
 });

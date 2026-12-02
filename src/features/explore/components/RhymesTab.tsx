@@ -5,12 +5,13 @@ import { PHILIPPINE_RHYMES, type PhilippineRhyme } from "../data/philippineRhyme
 
 export interface RhymesTabProps {
   onPlanRhyme?: (rhyme: PhilippineRhyme) => void;
+  plannedTodayIds?: ReadonlySet<string>;
 }
 
 /**
  * In-app Philippine nursery rhymes shelf, loading live catalog rhymes with local fallback.
  */
-export function RhymesTab({ onPlanRhyme }: RhymesTabProps) {
+export function RhymesTab({ onPlanRhyme, plannedTodayIds }: RhymesTabProps) {
   const [rhymes, setRhymes] = useState<PhilippineRhyme[]>(PHILIPPINE_RHYMES);
 
   useEffect(() => {
@@ -68,11 +69,20 @@ export function RhymesTab({ onPlanRhyme }: RhymesTabProps) {
             </div>
 
             <div className="rhyme-actions">
-              {onPlanRhyme && (
-                <Button variant="secondary" fullWidth onClick={() => onPlanRhyme(rhyme)}>
-                  Add to today&apos;s plan
-                </Button>
-              )}
+              {onPlanRhyme &&
+                (() => {
+                  const isAddedToday = plannedTodayIds?.has(rhyme.id) ?? false;
+                  return (
+                    <Button
+                      variant="secondary"
+                      fullWidth
+                      disabled={isAddedToday}
+                      onClick={() => onPlanRhyme(rhyme)}
+                    >
+                      {isAddedToday ? "Added to today's plan" : "Add to today's plan"}
+                    </Button>
+                  );
+                })()}
             </div>
           </Card>
         ))}

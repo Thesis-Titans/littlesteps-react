@@ -25,12 +25,19 @@ type CatalogBrowserProps = {
   initialAgeBand?: AgeBand;
   activeChildNickname?: string;
   childAgeMonths?: number;
+  plannedTodayIds?: ReadonlySet<string>;
   /** Called with the activity when the caregiver chooses "Add to plan" in the detail view. */
   /** `opener` is the card's "View activity" button, for returning focus after the plan dialog closes. */
   onPlan?: (activity: CatalogActivity, opener: HTMLElement | null) => void;
 };
 
-export function CatalogBrowser({ initialAgeBand, activeChildNickname, childAgeMonths, onPlan }: CatalogBrowserProps) {
+export function CatalogBrowser({
+  initialAgeBand,
+  activeChildNickname,
+  childAgeMonths,
+  plannedTodayIds,
+  onPlan,
+}: CatalogBrowserProps) {
   const [selectedAgeBand, setSelectedAgeBand] = useState<AgeBand | "all">(
     initialAgeBand ?? "all"
   );
@@ -280,6 +287,7 @@ export function CatalogBrowser({ initialAgeBand, activeChildNickname, childAgeMo
         activity={selectedActivity?.activity ?? null}
         initialAdaptOpen={selectedActivity?.adaptOpen ?? false}
         childAgeMonths={childAgeMonths}
+        plannedTodayIds={plannedTodayIds}
         onClose={() => setSelectedActivity(null)}
         onPlan={onPlan && ((activity) => { setSelectedActivity(null); onPlan(activity, cardButton.current); })}
       />

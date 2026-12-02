@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { SegmentedTabs, SuccessNotice, type SegmentedTabItem } from "../../components/common";
 import { ScreenHeader } from "../../components/layout";
@@ -7,7 +7,8 @@ import { CatalogBrowser, type CatalogActivity, type Setting } from "../catalog";
 import { getChildAgeMonths } from "../children/types";
 import { useChild } from "../children/useChild";
 import { PlanActivityDialog } from "../today";
-import { formatDate } from "../today/logic";
+import { listPlans } from "../today/api";
+import { localDate, formatDate } from "../today/logic";
 import { StorybooksSection, type StorybooksTabId } from "./components/StorybooksSection";
 
 export { StorybooksSection };
@@ -32,6 +33,32 @@ export function ExploreScreen() {
   const [savedBookCount, setSavedBookCount] = useState(0);
   const [planning, setPlanning] = useState<{ activity: CatalogActivity; opener: HTMLElement | null } | null>(null);
   const [notice, setNotice] = useState<string>();
+  const [prevChildId, setPrevChildId] = useState(activeChild?.id);
+  const [todayPlannedIds, setTodayPlannedIds] = useState<Set<string>>(() => new Set());
+
+  if (activeChild?.id !== prevChildId) {
+    setPrevChildId(activeChild?.id);
+    setTodayPlannedIds(new Set());
+  }
+
+  useEffect(() => {
+    const childId = activeChild?.id;
+    if (!childId) return;
+    let live = true;
+    Promise.resolve(listPlans(childId, { date: localDate() }))
+      .then((plans) => {
+        if (!live || !Array.isArray(plans)) return;
+        setTodayPlannedIds(
+          new Set(plans.filter((p) => p.status !== "skipped").map((p) => p.activityId))
+        );
+      })
+      .catch(() => {
+        // Keep Explore browsing usable when plans cannot be fetched.
+      });
+    return () => {
+      live = false;
+    };
+  }, [activeChild?.id]);
 
   const tabs: SegmentedTabItem<ExploreTabId>[] = [
     { id: "activities", label: "Activities" },
@@ -67,6 +94,7 @@ export function ExploreScreen() {
               ageBand={ageBand}
               childNickname={nickname}
               initialSetting={presetSetting}
+              plannedTodayIds={todayPlannedIds}
               onClose={() => setIdeaHelperOpen(false)}
               onPlanActivity={activeChild ? (activity) => setPlanning({ activity, opener: null }) : undefined}
             />
@@ -81,6 +109,7 @@ export function ExploreScreen() {
             initialAgeBand={ageBand}
             activeChildNickname={nickname}
             childAgeMonths={childAgeMonths}
+            plannedTodayIds={todayPlannedIds}
             onPlan={activeChild ? (activity, opener) => setPlanning({ activity, opener }) : undefined}
           />
         </>
@@ -92,6 +121,7 @@ export function ExploreScreen() {
           controlledTab={controlledShelfTab}
           onTabChange={setActiveTab}
           onSavedCountChange={setSavedBookCount}
+          plannedTodayIds={todayPlannedIds}
           onPlan={activeChild ? (activity) => setPlanning({ activity, opener: null }) : undefined}
           ageBand={ageBand}
           childNickname={nickname}
@@ -108,6 +138,13 @@ export function ExploreScreen() {
           onClose={() => setPlanning(null)}
           onPlanned={(plan, activity) => {
             setPlanning(null);
+            if (plan.scheduledDate === localDate()) {
+              setTodayPlannedIds((prev) => {
+                const next = new Set(prev);
+                next.add(plan.activityId);
+                return next;
+              });
+            }
             setNotice(`${activity.title} added to ${activeChild.nickname}'s plan for ${formatDate(plan.scheduledDate)}.`);
           }}
         />

@@ -8,6 +8,8 @@ export interface IdeaSuggestionCardProps {
   suggestion: Suggestion;
   /** Whether this suggestion came from custom material adaptation (`source: "ai_custom"`). */
   isCustom?: boolean;
+  /** Whether this suggestion is already scheduled in today's plan. */
+  isAddedToday?: boolean;
   onPlanActivity?: (activity: CatalogActivity) => void;
   onSelectActivity?: (activityId: string) => void;
 }
@@ -18,6 +20,7 @@ export interface IdeaSuggestionCardProps {
 export function IdeaSuggestionCard({
   suggestion,
   isCustom = false,
+  isAddedToday = false,
   onPlanActivity,
   onSelectActivity,
 }: IdeaSuggestionCardProps) {
@@ -68,8 +71,12 @@ export function IdeaSuggestionCard({
 
       <div className="idea-suggestion-actions">
         {onPlanActivity && (
-          <Button variant="primary" onClick={() => onPlanActivity(activity)}>
-            Add to plan
+          <Button
+            variant={isAddedToday ? "secondary" : "primary"}
+            disabled={isAddedToday}
+            onClick={() => onPlanActivity(activity)}
+          >
+            {isAddedToday ? "Added to today's plan" : "Add to plan"}
           </Button>
         )}
         {onSelectActivity && !showCustomBadge && (

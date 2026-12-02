@@ -17,6 +17,7 @@ export interface StoryPlayIdeaDialogProps {
   idea: StoryCompanionIdea | null;
   childNickname?: string;
   canPlan: boolean;
+  isAddedToday?: boolean;
   onClose: () => void;
   onPlanStorybook: () => void;
 }
@@ -30,6 +31,7 @@ export function StoryPlayIdeaDialog({
   idea,
   childNickname,
   canPlan,
+  isAddedToday = false,
   onClose,
   onPlanStorybook,
 }: StoryPlayIdeaDialogProps) {
@@ -102,8 +104,12 @@ export function StoryPlayIdeaDialog({
                 Done
               </Button>
               {canPlan && (
-                <Button variant="primary" onClick={onPlanStorybook}>
-                  Add to today&apos;s plan
+                <Button
+                  variant="primary"
+                  disabled={isAddedToday}
+                  onClick={onPlanStorybook}
+                >
+                  {isAddedToday ? "Added to today's plan" : "Add to today's plan"}
                 </Button>
               )}
             </div>
