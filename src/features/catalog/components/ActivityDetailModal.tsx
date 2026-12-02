@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Button, Icon, ModalDialog } from "../../../components/common";
+import { Badge, Button, Icon, ModalDialog } from "../../../components/common";
 import { DEFAULT_SOURCE_ATTRIBUTION } from "../../../config/externalLinks";
 import { ageBandLabel } from "../../children/types";
 import { normalizeMaterials } from "../materials";
@@ -11,6 +11,7 @@ export interface ActivityDetailModalProps {
   childAgeMonths?: number;
   /** Opens the modal with activity adaptation choices already expanded. */
   initialAdaptOpen?: boolean;
+  plannedTodayIds?: ReadonlySet<string>;
   onClose: () => void;
   /** When set, shows an "Add to plan" button. */
   onPlan?: (activity: CatalogActivity) => void;
@@ -22,6 +23,7 @@ export interface ActivityDetailModalProps {
 export function ActivityDetailModal({
   activity,
   initialAdaptOpen = false,
+  plannedTodayIds,
   onClose,
   onPlan,
 }: ActivityDetailModalProps) {
@@ -33,6 +35,7 @@ export function ActivityDetailModal({
   const settingLabel = SETTING_LABELS[activity.setting] ?? activity.setting;
   const ageLabel = ageBandLabel(activity.ageBand);
   const materials = normalizeMaterials(activity.materials);
+  const isAddedToday = plannedTodayIds?.has(activity.id) ?? false;
 
   return (
     <ModalDialog
@@ -46,6 +49,7 @@ export function ActivityDetailModal({
           <span className={`catalog-domain-tag catalog-domain-${activity.domain}`}>
             {domainLabel}
           </span>
+          {isAddedToday && <Badge kind="source">Added to today&apos;s plan</Badge>}
           <h2 id={titleId} className="catalog-detail-title">
             {activity.title}
           </h2>

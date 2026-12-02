@@ -22,6 +22,7 @@ export interface IdeaHelperProps {
   childNickname?: string;
   /** Optional preset setting passed from Today's weather play hint. */
   initialSetting?: Setting;
+  plannedTodayIds?: ReadonlySet<string>;
   onSelectActivity?: (activityId: string) => void;
   onPlanActivity?: (activity: CatalogActivity) => void;
   onClose?: () => void;
@@ -37,6 +38,7 @@ export function IdeaHelper({
   ageBand,
   childNickname,
   initialSetting,
+  plannedTodayIds,
   onSelectActivity,
   onPlanActivity,
   onClose,
@@ -246,6 +248,7 @@ export function IdeaHelper({
                 key={suggestion.activityId}
                 suggestion={suggestion}
                 isCustom={isCustomAdaptation}
+                isAddedToday={plannedTodayIds?.has(suggestion.activity.id) ?? false}
                 onPlanActivity={onPlanActivity}
                 onSelectActivity={onSelectActivity}
               />

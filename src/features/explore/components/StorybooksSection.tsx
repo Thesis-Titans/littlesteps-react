@@ -31,6 +31,7 @@ export interface StorybooksSectionProps {
   childId?: string;
   onPlan?: (activity: CatalogActivity) => void;
   onPlanActivity?: (activity: CatalogActivity) => void;
+  plannedTodayIds?: ReadonlySet<string>;
   ageBand?: AgeBand;
   childNickname?: string;
   /** Controlled active shelf when hosted inside ExploreScreen top-level tabs. */
@@ -41,6 +42,15 @@ export interface StorybooksSectionProps {
   onSavedCountChange?: (count: number) => void;
 }
 
+function storyActivityId(bookId: string): string {
+  const slug = bookId
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  const raw = slug ? `story-${slug}` : "story-companion";
+  return raw.length <= 64 ? raw : raw.slice(0, 64).replace(/-+$/, "");
+}
+
 /**
  * Storybooks, Family Bookshelf, and Philippine Rhymes section on the Explore screen.
  */
@@ -48,6 +58,7 @@ export function StorybooksSection({
   childId,
   onPlan,
   onPlanActivity,
+  plannedTodayIds,
   ageBand = "12-23m",
   childNickname,
   controlledTab,
@@ -266,7 +277,7 @@ export function StorybooksSection({
         : "language";
 
     const activity: CatalogActivity = {
-      id: `story-${activeBook.id.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`,
+      id: storyActivityId(activeBook.id),
       title: ideaTitle,
       type: "story",
       language: "en",
@@ -333,7 +344,10 @@ export function StorybooksSection({
       )}
 
       {activeTab === "rhymes" && (
-        <RhymesTab onPlanRhyme={planCallback ? handlePlanRhyme : undefined} />
+        <RhymesTab
+          onPlanRhyme={planCallback ? handlePlanRhyme : undefined}
+          plannedTodayIds={plannedTodayIds}
+        />
       )}
 
       {activeTab === "books" && (
@@ -369,6 +383,7 @@ export function StorybooksSection({
         idea={storyIdea}
         childNickname={childNickname}
         canPlan={Boolean(planCallback)}
+        isAddedToday={activeBook ? (plannedTodayIds?.has(storyActivityId(activeBook.id)) ?? false) : false}
         onClose={handleClosePlayIdea}
         onPlanStorybook={handlePlanStorybook}
       />
