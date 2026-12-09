@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
+  ConfirmDialog,
   EmptyState,
   FilterChips,
   InlineAlert,
@@ -11,13 +12,15 @@ import {
 } from "../../../components/common";
 import { ScreenHeader, TwoColumnLayout } from "../../../components/layout";
 import { useWeather } from "../../../services/weather";
+import { ActivityDetailModal, type CatalogActivity } from "../../catalog";
 import { NonDiagnosticNotice } from "../../children/components/NonDiagnosticNotice";
 import type { AgeBand } from "../../children/types";
 import { useChild } from "../../children/useChild";
 import { HISTORY_LIMIT, useToday } from "../hooks/useToday";
 import { localDate, matchesFilters, QUICK_FILTERS } from "../logic";
-import type { QuickFilter } from "../types";
+import type { Plan, QuickFilter } from "../types";
 import { PlanCard } from "./PlanCard";
+import { RescheduleDialog } from "./RescheduleDialog";
 import { TodaySideWidgets } from "./TodaySideWidgets";
 import { TodayWeatherBanner } from "./TodayWeatherBanner";
 
@@ -105,12 +108,27 @@ function TodayPlan({
   ageBand: AgeBand;
 }) {
   const [today, setToday] = useState(localDate);
-  const { load, reload, busyIds, settled, problem, toast, markComplete, undo, closeToast } =
-    useToday(childId, today);
+  const {
+    load,
+    reload,
+    busyIds,
+    settled,
+    problem,
+    toast,
+    markComplete,
+    uncomplete,
+    cancelPlan,
+    reschedulePlan,
+    undo,
+    closeToast,
+  } = useToday(childId, today);
   const { weather } = useWeather();
   const root = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [filters, setFilters] = useState<QuickFilter[]>([]);
+  const [detailActivity, setDetailActivity] = useState<CatalogActivity | null>(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState<Plan | null>(null);
+  const [deleteHistoryTarget, setDeleteHistoryTarget] = useState<Plan | null>(null);
   const navigate = useNavigate();
 
   // Refresh the local date if the caregiver leaves the tab open overnight.
@@ -172,8 +190,16 @@ function TodayPlan({
   const { plans, history, activities } = load;
   const shown = plans.filter((p) => matchesFilters(activities[p.activityId], filters));
   const showWeatherBanner = Boolean(
-    weather && (weather.hint || (weather.condition && weather.condition !== "unavailable"))
+    weather && weather.condition !== "unavailable" && (weather.hint || weather.suggestedSetting !== "either")
   );
+
+  const toastMessage = toast
+    ? toast.kind === "completed"
+      ? `${activities[toast.plan.activityId]?.title ?? "Activity"} marked complete.`
+      : toast.kind === "canceled"
+        ? `Removed ${activities[toast.plan.activityId]?.title ?? "activity"} from today's plan.`
+        : `Moved ${activities[toast.plan.activityId]?.title ?? "activity"} to ${toast.targetDate}.`
+    : "";
 
   return (
     <div className="plan-root" ref={root}>
@@ -247,6 +273,10 @@ function TodayPlan({
                       activity={activities[plan.activityId]}
                       busy={busyIds.includes(plan.id)}
                       onComplete={markComplete}
+                      onUncomplete={uncomplete}
+                      onCancel={cancelPlan}
+                      onReschedule={setRescheduleTarget}
+                      onViewSteps={setDetailActivity}
                     />
                   ))}
                 </ul>
@@ -256,7 +286,7 @@ function TodayPlan({
             {toast && (
               <div className="plan-toast">
                 <UndoToast
-                  message={`${activities[toast.activityId]?.title ?? "Activity"} marked complete.`}
+                  message={toastMessage}
                   onUndo={undo}
                   onClose={closeToast}
                 />
@@ -282,6 +312,10 @@ function TodayPlan({
                         key={plan.id}
                         plan={plan}
                         activity={activities[plan.activityId]}
+                        busy={busyIds.includes(plan.id)}
+                        onUncomplete={uncomplete}
+                        onCancel={setDeleteHistoryTarget}
+                        onViewSteps={setDetailActivity}
                         showDate
                       />
                     ))}
@@ -302,6 +336,47 @@ function TodayPlan({
           />
         }
       />
+
+      {detailActivity && (
+        <ActivityDetailModal
+          activity={detailActivity}
+          onClose={() => setDetailActivity(null)}
+        />
+      )}
+
+      {rescheduleTarget && (
+        <RescheduleDialog
+          activityTitle={activities[rescheduleTarget.activityId]?.title ?? "Activity"}
+          currentDate={rescheduleTarget.scheduledDate}
+          busy={busyIds.includes(rescheduleTarget.id)}
+          onConfirm={async (nextDate) => {
+            const target = rescheduleTarget;
+            setRescheduleTarget(null);
+            await reschedulePlan(target, nextDate);
+          }}
+          onCancel={() => setRescheduleTarget(null)}
+        />
+      )}
+
+      {deleteHistoryTarget && (
+        <ConfirmDialog
+          open
+          title="Remove completed activity?"
+          confirmLabel="Remove"
+          cancelLabel="Keep"
+          destructive
+          onConfirm={async () => {
+            const target = deleteHistoryTarget;
+            setDeleteHistoryTarget(null);
+            await cancelPlan(target);
+          }}
+          onCancel={() => setDeleteHistoryTarget(null)}
+        >
+          <p>
+            Remove <strong>{activities[deleteHistoryTarget.activityId]?.title ?? "this activity"}</strong> from {nickname}&apos;s completed history?
+          </p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

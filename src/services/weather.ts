@@ -15,6 +15,9 @@ export const PHILIPPINES_CITIES: WeatherLocation[] = [
   { name: "Baguio", latitude: 16.4023, longitude: 120.5960 },
 ];
 
+export type WeatherAdvisoryLevel = "none" | "caution" | "warning";
+export type WeatherAdvisoryReason = "none" | "rain" | "thunderstorm" | "heat";
+
 export interface WeatherData {
   condition:
     | "cloudy"
@@ -28,6 +31,9 @@ export interface WeatherData {
     | (string & {});
   rainChance: number;
   heatFlag: boolean;
+  apparentTempC?: number | null;
+  advisoryLevel?: WeatherAdvisoryLevel;
+  advisoryReason?: WeatherAdvisoryReason;
   suggestedSetting: "indoor" | "outdoor" | "either";
   hint: string | null;
   provenance: {
@@ -37,19 +43,38 @@ export interface WeatherData {
   };
 }
 
-/** Returns whether the current weather indicates rain or calls for indoor play. */
+/** Returns whether current weather indicates elevated or extreme heat. */
+export function isHeatWeather(data?: WeatherData | null): boolean {
+  if (!data) return false;
+  return data.advisoryReason === "heat" || (Boolean(data.heatFlag) && data.advisoryReason !== "rain" && data.advisoryReason !== "thunderstorm");
+}
+
+/** Returns whether current weather indicates rain, showers, drizzle, or storms. */
 export function isRainyWeather(data?: WeatherData | null): boolean {
   if (!data) return false;
+  if (data.advisoryReason === "rain" || data.advisoryReason === "thunderstorm") return true;
+  if (isHeatWeather(data)) return false;
   return (
     data.condition === "rainy" ||
     data.condition === "rain" ||
     data.condition === "showers" ||
     data.condition === "drizzle" ||
     data.condition === "thunderstorm" ||
-    data.suggestedSetting === "indoor" ||
     (data.rainChance !== undefined && data.rainChance >= 50) ||
     (data.hint?.toLowerCase().includes("rain") ?? false)
   );
+}
+
+/** Returns whether weather carries a severe storm or extreme heat advisory. */
+export function isSevereWeather(data?: WeatherData | null): boolean {
+  if (!data) return false;
+  return data.advisoryLevel === "warning" || data.condition === "thunderstorm";
+}
+
+/** Returns whether weather suggests indoor play (rain, storm, or high heat). */
+export function isIndoorRecommended(data?: WeatherData | null): boolean {
+  if (!data) return false;
+  return data.suggestedSetting === "indoor" || isRainyWeather(data) || isHeatWeather(data);
 }
 
 const WEATHER_CITY_KEY = "ls.weatherCity";

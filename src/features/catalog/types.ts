@@ -31,6 +31,7 @@ export interface BooksResponse {
   subject: string;
   totalCount?: number;
   books: BookItem[];
+  filteredNotice?: string | null;
   provenance?: {
     source: string;
     license?: string;

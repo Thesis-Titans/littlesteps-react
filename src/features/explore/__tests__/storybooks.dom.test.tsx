@@ -230,14 +230,14 @@ describe("StorybooksSection", () => {
       expect(screen.getByText("The Very Hungry Caterpillar")).toBeTruthy();
     });
 
-    const searchInput = screen.getByPlaceholderText(/Search books you have at home/i);
+    const searchInput = screen.getByPlaceholderText(/Search picture books for ages 0–5/i);
     fireEvent.change(searchInput, { target: { value: "Corduroy" } });
 
     const searchBtn = screen.getByRole("button", { name: "Search" });
     fireEvent.click(searchBtn);
 
     await waitFor(() => {
-      expect(searchSpy).toHaveBeenCalledWith("Corduroy", 12);
+      expect(searchSpy).toHaveBeenCalledWith("Corduroy", 12, "12-23m");
       expect(screen.getByText("Corduroy")).toBeTruthy();
     });
   });
@@ -345,7 +345,7 @@ describe("StorybooksSection", () => {
       fireEvent.click(searchStorybooksBtn);
 
       // Should switch back to books tab
-      expect(screen.getByPlaceholderText(/Search books you have at home/i)).toBeTruthy();
+      expect(screen.getByPlaceholderText(/Search picture books for ages 0–5/i)).toBeTruthy();
     });
 
     it("saves a book to the shelf and removes it", async () => {

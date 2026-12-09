@@ -44,10 +44,13 @@ export function Advisory({ onDismiss }: { onDismiss?: () => void } = {}) {
 
   return (
     <div className="milestone-advisory">
-      <NonDiagnosticNotice />
-      <Button variant="secondary" onClick={dismiss}>
-        Got it
-      </Button>
+      <NonDiagnosticNotice
+        action={
+          <Button variant="secondary" onClick={dismiss}>
+            Got it
+          </Button>
+        }
+      />
     </div>
   );
 }

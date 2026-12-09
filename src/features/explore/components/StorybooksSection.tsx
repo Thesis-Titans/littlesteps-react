@@ -77,6 +77,7 @@ export function StorybooksSection({
   const [books, setBooks] = useState<BookItem[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "empty" | "error" | "offline">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [filteredNotice, setFilteredNotice] = useState<string | null>(null);
 
   const [savedBooks, setSavedBooks] = useState<SavedBook[]>([]);
   const [savedStatus, setSavedStatus] = useState<"idle" | "loading" | "ready" | "error">(
@@ -202,12 +203,15 @@ export function StorybooksSection({
 
     const requestId = ++searchRequestIdRef.current;
     setStatus("loading");
+    setFilteredNotice(null);
     setActiveSearch(query);
 
     try {
-      const data = await searchBooks(query, 12);
+      const data = await searchBooks(query, 12, ageBand);
       if (requestId !== searchRequestIdRef.current) return;
+      setFilteredNotice(data.filteredNotice ?? null);
       if (data.books.length === 0) {
+        setBooks([]);
         setStatus("empty");
       } else {
         setBooks(data.books);
@@ -215,9 +219,26 @@ export function StorybooksSection({
       }
     } catch {
       if (requestId !== searchRequestIdRef.current) return;
+      setFilteredNotice(null);
       const fallback = filterFallbackBooks(selectedSubject);
-      setBooks(fallback.books);
-      setStatus("offline");
+      const lower = query.toLowerCase();
+      const matched = fallback.books.filter(
+        (b) =>
+          b.title.toLowerCase().includes(lower) ||
+          b.authors.some((a) => a.toLowerCase().includes(lower)) ||
+          b.subjects.some((s) => s.toLowerCase().includes(lower))
+      );
+      setBooks(matched);
+      setStatus(matched.length === 0 ? "empty" : "offline");
+    }
+  };
+
+  const handleSearchQueryChange = (value: string) => {
+    setSearchQuery(value);
+    if (!value.trim() && activeSearch) {
+      searchRequestIdRef.current++;
+      setActiveSearch(null);
+      setFilteredNotice(null);
     }
   };
 
@@ -225,6 +246,7 @@ export function StorybooksSection({
     searchRequestIdRef.current++;
     setSearchQuery("");
     setActiveSearch(null);
+    setFilteredNotice(null);
   };
 
   const handleClosePlayIdea = () => {
@@ -355,21 +377,25 @@ export function StorybooksSection({
           books={books}
           status={status}
           errorMessage={errorMessage}
+          filteredNotice={filteredNotice}
           savedActionError={savedActionError}
           searchQuery={searchQuery}
           activeSearch={activeSearch}
           selectedSubject={selectedSubject}
           canSave={Boolean(childId)}
           isBookSaved={isBookSaved}
-          onSearchQueryChange={setSearchQuery}
+          onSearchQueryChange={handleSearchQueryChange}
           onSearchSubmit={(e) => void handleSearchSubmit(e)}
           onClearSearch={handleClearSearch}
           onSelectSubject={(subject) => {
+            setFilteredNotice(null);
             setStatus("loading");
             setSelectedSubject(subject);
           }}
           onShowAnimalStories={() => {
+            setSearchQuery("");
             setActiveSearch(null);
+            setFilteredNotice(null);
             setSelectedSubject("animals");
           }}
           onOpenPlayIdea={(book) => void handleOpenPlayIdea(book)}
