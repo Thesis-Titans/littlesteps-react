@@ -23,9 +23,11 @@ export async function fetchBooks(
 
 export async function searchBooks(
   query: string,
-  limit = 10
+  limit = 10,
+  ageBand?: string
 ): Promise<BooksResponse> {
   const params = new URLSearchParams({ q: query, limit: String(limit) });
+  if (ageBand) params.set("ageBand", ageBand);
   const response = await apiFetch(`/api/v1/catalog/books/search?${params.toString()}`);
   return (await response.json()) as BooksResponse;
 }

@@ -86,6 +86,7 @@ export function SettingsScreen() {
     <AccountPage id="settings-title" title="Settings">
       <SuccessNotice message={notice} onClose={() => setNotice(undefined)} />
 
+      <div className="settings-grid">
       <Card as="section" aria-labelledby="settings-account">
         <h2 id="settings-account">Your account</h2>
         <p className="account-note">Signed in as</p>
@@ -142,6 +143,7 @@ export function SettingsScreen() {
           </p>
         </div>
       </Card>
+      </div>
 
       <ConfirmDialog
         open={confirmDeleteOpen}

@@ -1,6 +1,6 @@
 import { Button, Icon } from "../../../components/common";
 import { EXTERNAL_LINKS } from "../../../config/externalLinks";
-import { isRainyWeather, type WeatherData } from "../../../services/weather";
+import { isHeatWeather, isIndoorRecommended, isRainyWeather, type WeatherData } from "../../../services/weather";
 
 export interface TodayWeatherBannerProps {
   weather: WeatherData;
@@ -11,18 +11,24 @@ export interface TodayWeatherBannerProps {
  * Optional Open-Meteo weather play hint banner with symmetric indoor/outdoor Idea Helper CTA.
  */
 export function TodayWeatherBanner({ weather, onFindIdeas }: TodayWeatherBannerProps) {
+  const indoor = isIndoorRecommended(weather);
   const rainy = isRainyWeather(weather);
-  const presetSetting = rainy ? "indoor" : "outdoor";
+  const heat = isHeatWeather(weather);
+  const presetSetting = indoor ? "indoor" : "outdoor";
+
+  const message =
+    weather.hint ??
+    (rainy
+      ? "Rain likely this afternoon · Indoor play recommended"
+      : heat
+        ? "High heat today · Indoor ideas"
+        : "Good weather for outdoor play · Outdoor ideas");
 
   return (
     <aside className="today-weather-banner" role="status" aria-label="Weather play hint">
       <div className="today-weather-info">
         <Icon name={rainy ? "cloud-rain" : "sun"} size={18} />
-        <span>
-          {rainy
-            ? "Rain likely this afternoon · Indoor play recommended"
-            : weather.hint ?? "Good weather for outdoor play · Outdoor ideas"}
-        </span>
+        <span>{message}</span>
       </div>
       <div className="today-weather-actions">
         <a
@@ -38,7 +44,7 @@ export function TodayWeatherBanner({ weather, onFindIdeas }: TodayWeatherBannerP
           className="today-weather-btn"
           onClick={() => onFindIdeas(presetSetting)}
         >
-          {rainy ? "Find indoor ideas" : "Find outdoor ideas"}
+          {indoor ? "Find indoor ideas" : "Find outdoor ideas"}
         </Button>
       </div>
     </aside>

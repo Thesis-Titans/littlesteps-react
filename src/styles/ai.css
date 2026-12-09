@@ -136,7 +136,7 @@
 }
 
 .idea-helper-materials-field {
-  max-width: 640px;
+  max-width: 100%;
 }
 
 .idea-helper-weather-hint {
@@ -286,7 +286,7 @@
 @media (min-width: 768px) {
   .idea-helper-suggestions {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
     gap: var(--space-16);
     align-items: stretch;
   }
@@ -296,7 +296,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
-  padding: var(--space-24);
+  padding: var(--space-16);
   background: var(--color-surface-card);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);

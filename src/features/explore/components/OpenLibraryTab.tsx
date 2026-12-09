@@ -18,6 +18,7 @@ export interface OpenLibraryTabProps {
   books: BookItem[];
   status: "loading" | "ready" | "empty" | "error" | "offline";
   errorMessage: string | null;
+  filteredNotice?: string | null;
   savedActionError: string | null;
   searchQuery: string;
   activeSearch: string | null;
@@ -40,6 +41,7 @@ export function OpenLibraryTab({
   books,
   status,
   errorMessage,
+  filteredNotice,
   savedActionError,
   searchQuery,
   activeSearch,
@@ -61,10 +63,10 @@ export function OpenLibraryTab({
           <input
             type="search"
             className="ls-control storybooks-search-input"
-            placeholder="Search books you have at home..."
+            placeholder="Search picture books for ages 0–5..."
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
-            aria-label="Search storybooks by title or author"
+            aria-label="Search children's storybooks by title or author"
           />
           <Button type="submit" variant="secondary">
             Search
@@ -117,13 +119,21 @@ export function OpenLibraryTab({
 
       {status === "empty" && (
         <EmptyState
-          title="No books found for this topic. Try another topic, like animals or bedtime."
+          title={
+            filteredNotice
+              ? "Only children's books are shown here."
+              : activeSearch
+                ? `No children's books matched "${activeSearch}".`
+                : "No books found for this topic. Try another topic, like animals or bedtime."
+          }
           action={
             <Button variant="secondary" onClick={onShowAnimalStories}>
               View animal stories
             </Button>
           }
-        />
+        >
+          {filteredNotice && <p>{filteredNotice}</p>}
+        </EmptyState>
       )}
 
       {(status === "ready" || status === "offline") && books.length > 0 && (

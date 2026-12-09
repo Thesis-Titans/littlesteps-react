@@ -1,15 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   Icon,
   InlineAlert,
   SessionExpiredAlert,
 } from "../../../components/common";
 import { NON_DIAGNOSTIC_PLAY_DISCLAIMER } from "../../../config/externalLinks";
 import { failureKind } from "../../../services/offline";
-import { useWeather } from "../../../services/weather";
+import { isHeatWeather, isSevereWeather, useWeather } from "../../../services/weather";
 import type { CatalogActivity, Domain, Setting } from "../../catalog/types";
 import type { AgeBand } from "../../children/types";
 import { ApiError, buildDeterministicFallback, getAiRecommendations } from "../api";
@@ -54,6 +55,7 @@ export function IdeaHelper({
   const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [fallbackCycle, setFallbackCycle] = useState(0);
+  const [pendingSevereOverride, setPendingSevereOverride] = useState(false);
 
   if (initialSetting !== prevInitialSetting) {
     setPrevInitialSetting(initialSetting);
@@ -72,10 +74,10 @@ export function IdeaHelper({
     .filter((m) => m.length > 0 && m.length <= 40)
     .slice(0, 10);
 
-  const buildRequest = (): RecommendationRequest => ({
+  const buildRequest = (overrideSetting?: Setting): RecommendationRequest => ({
     ageBand,
     timeMinutes,
-    setting,
+    setting: overrideSetting ?? setting,
     domain: selectedDomain !== "all" ? selectedDomain : undefined,
     materials: parsedMaterials,
     language,
@@ -83,8 +85,7 @@ export function IdeaHelper({
     allowCustom: true,
   });
 
-  const handleSubmit = async (e?: FormEvent, isAnother = false) => {
-    if (e) e.preventDefault();
+  const runSubmit = async (isAnother = false, overrideSetting?: Setting) => {
     if (viewState === "loading") return;
     setViewState("loading");
     setRateLimitMessage(null);
@@ -93,7 +94,7 @@ export function IdeaHelper({
     const nextCycle = isAnother ? fallbackCycle + 1 : 0;
     setFallbackCycle(nextCycle);
 
-    const request = buildRequest();
+    const request = buildRequest(overrideSetting);
 
     try {
       let res = await getAiRecommendations(request);
@@ -166,6 +167,7 @@ export function IdeaHelper({
 
       {viewState === "form" && (
         <IdeaHelperForm
+          ageBand={ageBand}
           timeMinutes={timeMinutes}
           setting={setting}
           selectedDomain={selectedDomain}
@@ -178,7 +180,14 @@ export function IdeaHelper({
           onDomainChange={setSelectedDomain}
           onLanguageChange={setLanguage}
           onMaterialsChange={setMaterialsText}
-          onSubmit={(e) => void handleSubmit(e)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (isSevereWeather(weather) && setting !== "indoor") {
+              setPendingSevereOverride(true);
+              return;
+            }
+            void runSubmit(false);
+          }}
         />
       )}
 
@@ -256,7 +265,7 @@ export function IdeaHelper({
           </div>
 
           <div className="idea-helper-results-actions">
-            <Button variant="secondary" onClick={() => void handleSubmit(undefined, true)}>
+            <Button variant="secondary" onClick={() => void runSubmit(true)}>
               Another idea
             </Button>
             <Button variant="text" onClick={handleReset}>
@@ -264,6 +273,37 @@ export function IdeaHelper({
             </Button>
           </div>
         </div>
+      )}
+
+      {pendingSevereOverride && (
+        <ConfirmDialog
+          open
+          title={
+            isHeatWeather(weather)
+              ? `Extreme heat alert${cityName ? ` in ${cityName}` : ""}`
+              : `Severe weather alert${cityName ? ` in ${cityName}` : ""}`
+          }
+          confirmLabel="Switch to indoor ideas"
+          cancelLabel="Show outdoor ideas anyway"
+          onConfirm={() => {
+            setPendingSevereOverride(false);
+            setUserSetting("indoor");
+            void runSubmit(false, "indoor");
+          }}
+          onCancel={() => {
+            setPendingSevereOverride(false);
+            void runSubmit(false);
+          }}
+        >
+          <p>
+            {isHeatWeather(weather)
+              ? "Current conditions show dangerous heat levels. Young children overheat quickly outdoors, so indoor play in a shaded, ventilated space is safer right now."
+              : "Stormy or heavy rain conditions are forecast right now. Indoor play is recommended until the weather passes."}
+          </p>
+          {ageBand === "0-5m" && (
+            <p>For infants under 6 months, avoid direct sun, high heat, and wet outdoor exposure.</p>
+          )}
+        </ConfirmDialog>
       )}
     </Card>
   );

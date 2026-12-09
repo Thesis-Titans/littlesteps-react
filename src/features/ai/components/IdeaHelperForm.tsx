@@ -1,6 +1,12 @@
 import type { FormEvent } from "react";
-import { Button, FilterChips, Icon, Select, TextField } from "../../../components/common";
-import { isRainyWeather, type WeatherData } from "../../../services/weather";
+import { Button, FilterChips, Icon, InlineAlert, Select, TextField } from "../../../components/common";
+import {
+  isHeatWeather,
+  isIndoorRecommended,
+  isRainyWeather,
+  isSevereWeather,
+  type WeatherData,
+} from "../../../services/weather";
 import { DOMAIN_LABELS, DOMAINS, type Domain, type Setting } from "../../catalog/types";
 
 const TIME_OPTIONS = [
@@ -13,6 +19,7 @@ const TIME_OPTIONS = [
 export type PlayLanguage = "en" | "fil" | "hil";
 
 export interface IdeaHelperFormProps {
+  ageBand?: string;
   timeMinutes: number;
   setting: Setting;
   selectedDomain: Domain | "all";
@@ -32,6 +39,7 @@ export interface IdeaHelperFormProps {
  * Structured play-idea preference form for the constrained AI Idea Helper.
  */
 export function IdeaHelperForm({
+  ageBand,
   timeMinutes,
   setting,
   selectedDomain,
@@ -56,15 +64,59 @@ export function IdeaHelperForm({
         onToggle={(id) => onTimeChange(Number(id))}
       />
 
-      {weather && cityName && (
+      {weather && cityName && weather.condition !== "unavailable" && (weather.hint || weather.suggestedSetting !== "either") && (
         <div className="idea-helper-weather-hint" role="status" aria-label="Weather recommendation">
           <Icon name={isRainyWeather(weather) ? "cloud-rain" : "sun"} size={16} />
           <span>
             {isRainyWeather(weather)
               ? `Rainy in ${cityName} · Indoor play suggested`
-              : weather.hint ?? `Good weather in ${cityName} for outdoor play`}
+              : isHeatWeather(weather)
+                ? `High heat in ${cityName} · Indoor play suggested`
+                : weather.hint ?? `Good weather in ${cityName} for outdoor play`}
           </span>
         </div>
+      )}
+
+      {weather && weather.condition !== "unavailable" && isIndoorRecommended(weather) && setting !== "indoor" && (
+        <InlineAlert
+          kind={isSevereWeather(weather) ? "error" : "caution"}
+          title={
+            isSevereWeather(weather)
+              ? isHeatWeather(weather)
+                ? `Extreme heat alert${cityName ? ` in ${cityName}` : ""}`
+                : `Severe weather alert${cityName ? ` in ${cityName}` : ""}`
+              : isHeatWeather(weather)
+                ? `High heat expected${cityName ? ` in ${cityName}` : ""}`
+                : `Rain expected${cityName ? ` in ${cityName}` : ""}`
+          }
+          action={
+            <Button type="button" variant="secondary" onClick={() => onSettingChange("indoor")}>
+              Use indoor ideas instead
+            </Button>
+          }
+        >
+          <p>
+            {isSevereWeather(weather)
+              ? "Indoor play is safer right now. We will ask you to confirm before showing outdoor ideas."
+              : isHeatWeather(weather)
+                ? `Prefer shade, frequent water breaks, or indoor play${ageBand === "0-5m" ? " (keep infants out of direct sun)" : ""}.`
+                : "Consider a covered outdoor area or indoor play."}
+          </p>
+        </InlineAlert>
+      )}
+
+      {weather && weather.condition !== "unavailable" && weather.suggestedSetting === "outdoor" && setting === "indoor" && (
+        <InlineAlert
+          kind="caution"
+          title={`Pleasant outdoor weather${cityName ? ` in ${cityName}` : ""}`}
+          action={
+            <Button type="button" variant="secondary" onClick={() => onSettingChange("outdoor")}>
+              Switch to outdoor
+            </Button>
+          }
+        >
+          <p>Weather looks good for outdoor play today. Staying indoors is always fine whenever it fits your routine.</p>
+        </InlineAlert>
       )}
 
       <div className="idea-helper-row idea-helper-row-3">

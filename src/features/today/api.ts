@@ -38,3 +38,7 @@ export async function createPlan(childId: string, input: CreatePlanInput): Promi
 export async function updatePlan(childId: string, planId: string, input: UpdatePlanInput): Promise<Plan> {
   return (await readPlans(await apiFetch(`${plansPath(childId)}/${encodeURIComponent(planId)}`, json("PATCH", input))))[0];
 }
+
+export async function deletePlan(childId: string, planId: string): Promise<void> {
+  await apiFetch(`${plansPath(childId)}/${encodeURIComponent(planId)}`, { method: "DELETE" });
+}
